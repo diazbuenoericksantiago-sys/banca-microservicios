@@ -1,0 +1,333 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>4.2.0</version>
+    <relativePath/>
+  </parent>
+
+  <groupId>com.banca</groupId>
+  <artifactId>banca-microservicios</artifactId>
+  <version>1.0.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+
+  <name>Banca Microservicios</name>
+  <description>Solucion de banca basada en microservicios (Clientes y Cuentas/Movimientos) con arquitectura hexagonal,
+    comunicacion asincrona con Kafka, seguridad (JWT, JWE, IDOR) y despliegue en Docker/AWS.</description>
+
+
+  <properties>
+    <java.version>21</java.version>
+    <skipTests>false</skipTests>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+
+    <!-- Librerias no gestionadas por Spring Boot (verificadas en Maven Central, 2026-12) -->
+    <springdoc.version>3.2.1</springdoc.version>
+    <resilience4j.version>2.4.0</resilience4j.version>
+    <mapstruct.version>1.6.3</mapstruct.version>
+    <archunit.version>1.5.1</archunit.version>
+    <karate.version>1.5.2</karate.version>
+    <logstash-logback-encoder.version>9.0</logstash-logback-encoder.version>
+    <aws-msk-iam-auth.version>2.4.0</aws-msk-iam-auth.version>
+    <!-- Compresores nativos de kafka-clients: versiones con los CVE corregidos -->
+    <lz4-java.version>1.11.4</lz4-java.version>
+    <snappy-java.version>1.1.10.12</snappy-java.version>
+    <!-- Driver JDBC por encima de la BOM de Boot: 42.7.14 tiene CVE criticos corregidos en 42.7.15 -->
+    <postgresql.version>42.7.15</postgresql.version>
+    <!-- Servidor HTTP que arrastra karate-core (solo pruebas): 1.33.4 tiene CVE alto y medio corregidos en 1.43.0 -->
+    <armeria.version>1.43.1</armeria.version>
+
+    <!-- Plugins de calidad -->
+    <jacoco.version>0.8.16</jacoco.version>
+    <sonar-maven-plugin.version>5.9.0.7382</sonar-maven-plugin.version>
+    <spotless.version>3.12.0</spotless.version>
+    <palantir-java-format.version>2.103.0</palantir-java-format.version>
+
+    <!-- Umbral minimo de cobertura de pruebas unitarias (lineas y ramas, por modulo) -->
+    <coverage.minimum>0.80</coverage.minimum>
+
+    <!-- SonarQube (local por defecto; el token se lee de la variable de entorno SONAR_TOKEN) -->
+    <sonar.host.url>http://localhost:9000</sonar.host.url>
+    <sonar.projectKey>banca-microservicios</sonar.projectKey>
+    <sonar.projectName>banca-microservicios</sonar.projectName>
+    <sonar.qualitygate.wait>true</sonar.qualitygate.wait>
+    <sonar.qualitygate.timeout>300</sonar.qualitygate.timeout>
+    <sonar.coverage.exclusions>**/*Application.java,**/config/**,**/*Entity.java,**/dto/**</sonar.coverage.exclusions>
+  </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <!-- Modulos internos -->
+      <dependency>
+        <groupId>com.banca</groupId>
+        <artifactId>chassis-starter</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+
+      <!-- Documentacion OpenAPI -->
+      <dependency>
+        <groupId>org.springdoc</groupId>
+        <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+        <version>${springdoc.version}</version>
+      </dependency>
+
+      <!-- Resiliencia -->
+      <dependency>
+        <groupId>io.github.resilience4j</groupId>
+        <artifactId>resilience4j-bom</artifactId>
+        <version>${resilience4j.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>io.github.resilience4j</groupId>
+        <artifactId>resilience4j-spring-boot4</artifactId>
+        <version>${resilience4j.version}</version>
+      </dependency>
+
+      <!-- Mapeo en compilacion -->
+      <dependency>
+        <groupId>org.mapstruct</groupId>
+        <artifactId>mapstruct</artifactId>
+        <version>${mapstruct.version}</version>
+      </dependency>
+
+      <!-- Logs JSON estructurados (Jackson 3) -->
+      <dependency>
+        <groupId>net.logstash.logback</groupId>
+        <artifactId>logstash-logback-encoder</artifactId>
+        <version>${logstash-logback-encoder.version}</version>
+      </dependency>
+
+      <!-- Autenticacion IAM contra Amazon MSK (solo perfil aws) -->
+      <dependency>
+        <groupId>software.amazon.msk</groupId>
+        <artifactId>aws-msk-iam-auth</artifactId>
+        <version>${aws-msk-iam-auth.version}</version>
+      </dependency>
+
+      <!-- Transitivas de kafka-clients fijadas por seguridad: las versiones de la BOM tienen CVE de severidad media y alta -->
+      <dependency>
+        <groupId>at.yawk.lz4</groupId>
+        <artifactId>lz4-java</artifactId>
+        <version>${lz4-java.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.xerial.snappy</groupId>
+        <artifactId>snappy-java</artifactId>
+        <version>${snappy-java.version}</version>
+      </dependency>
+
+      <!-- Pruebas -->
+      <dependency>
+        <groupId>com.tngtech.archunit</groupId>
+        <artifactId>archunit-junit5</artifactId>
+        <version>${archunit.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.linecorp.armeria</groupId>
+        <artifactId>armeria</artifactId>
+        <version>${armeria.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.karatelabs</groupId>
+        <artifactId>karate-junit5</artifactId>
+        <version>${karate.version}</version>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <!-- Mockito en todos los modulos (solo pruebas) para poder cargarlo como agente de la JVM -->
+  <dependencies>
+    <dependency>
+      <groupId>org.mockito</groupId>
+      <artifactId>mockito-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <pluginManagement>
+      <plugins>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-compiler-plugin</artifactId>
+          <configuration>
+            <release>${java.version}</release>
+            <parameters>true</parameters>
+            <compilerArgs>
+              <arg>-Xlint:all,-processing,-serial</arg>
+              <arg>-Amapstruct.defaultComponentModel=spring</arg>
+              <arg>-Amapstruct.unmappedTargetPolicy=ERROR</arg>
+            </compilerArgs>
+          </configuration>
+        </plugin>
+
+        <plugin>
+          <groupId>org.jacoco</groupId>
+          <artifactId>jacoco-maven-plugin</artifactId>
+          <version>${jacoco.version}</version>
+        </plugin>
+
+        <plugin>
+          <groupId>org.sonarsource.scanner.maven</groupId>
+          <artifactId>sonar-maven-plugin</artifactId>
+          <version>${sonar-maven-plugin.version}</version>
+        </plugin>
+
+        <plugin>
+          <groupId>com.diffplug.spotless</groupId>
+          <artifactId>spotless-maven-plugin</artifactId>
+          <version>${spotless.version}</version>
+        </plugin>
+      </plugins>
+    </pluginManagement>
+
+    <plugins>
+      <!-- Formato de codigo consistente (se verifica en el gate pre-commit y en CI) -->
+      <plugin>
+        <groupId>com.diffplug.spotless</groupId>
+        <artifactId>spotless-maven-plugin</artifactId>
+        <configuration>
+          <java>
+            <includes>
+              <include>src/main/java/**/*.java</include>
+              <include>src/test/java/**/*.java</include>
+            </includes>
+            <palantirJavaFormat>
+              <version>${palantir-java-format.version}</version>
+              <style>PALANTIR</style>
+            </palantirJavaFormat>
+            <removeUnusedImports/>
+            <importOrder/>
+            <trimTrailingWhitespace/>
+            <endWithNewline/>
+          </java>
+          <pom>
+            <includes>
+              <include>pom.xml</include>
+            </includes>
+            <sortPom>
+              <expandEmptyElements>false</expandEmptyElements>
+              <keepBlankLines>true</keepBlankLines>
+              <nrOfIndentSpace>2</nrOfIndentSpace>
+              <sortDependencies/>
+              <sortPlugins/>
+            </sortPom>
+          </pom>
+        </configuration>
+        <executions>
+          <execution>
+            <id>spotless-check</id>
+            <goals>
+              <goal>check</goal>
+            </goals>
+            <phase>verify</phase>
+          </execution>
+        </executions>
+      </plugin>
+
+      <!-- Cobertura: agente para pruebas unitarias + reporte + regla minima del 80 % (lineas y ramas) -->
+      <plugin>
+        <groupId>org.jacoco</groupId>
+        <artifactId>jacoco-maven-plugin</artifactId>
+        <configuration>
+          <excludes>
+            <exclude>**/*Application.class</exclude>
+            <exclude>**/config/**</exclude>
+            <exclude>**/*MapperImpl.class</exclude>
+            <exclude>**/*Entity.class</exclude>
+            <exclude>**/dto/**</exclude>
+          </excludes>
+        </configuration>
+        <executions>
+          <execution>
+            <id>prepare-agent-unit</id>
+            <goals>
+              <goal>prepare-agent</goal>
+            </goals>
+          </execution>
+          <execution>
+            <id>report-unit</id>
+            <goals>
+              <goal>report</goal>
+            </goals>
+            <phase>test</phase>
+          </execution>
+          <execution>
+            <id>check-unit-coverage</id>
+            <goals>
+              <goal>check</goal>
+            </goals>
+            <phase>verify</phase>
+            <configuration>
+              <haltOnFailure>true</haltOnFailure>
+              <rules>
+                <rule>
+                  <element>BUNDLE</element>
+                  <limits>
+                    <limit>
+                      <counter>LINE</counter>
+                      <value>COVEREDRATIO</value>
+                      <minimum>${coverage.minimum}</minimum>
+                    </limit>
+                    <limit>
+                      <counter>BRANCH</counter>
+                      <value>COVEREDRATIO</value>
+                      <minimum>${coverage.minimum}</minimum>
+                    </limit>
+                  </limits>
+                </rule>
+              </rules>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
+      <!-- Expone la ruta del jar de Mockito para cargarlo como agente (JDK 21+ restringe la carga dinamica) -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>rutas-de-agentes</id>
+            <goals>
+              <goal>properties</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar} -Xshare:off</argLine>
+        </configuration>
+      </plugin>
+
+      <!-- Pruebas de integracion (*IT) y Karate: se ejecutan con mvn verify (omitibles con -DskipITs) -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
+        <configuration>
+          <argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar} -Xshare:off</argLine>
+          <!-- failsafe 3.6 no toma -DskipTests por si solo: se enlaza explicito para respetar la convencion -->
+          <skipTests>${skipTests}</skipTests>
+        </configuration>
+        <executions>
+          <execution>
+            <goals>
+              <goal>integration-test</goal>
+              <goal>verify</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

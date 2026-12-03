@@ -1,0 +1,53 @@
+# --- Build ---
+target/
+**/target/
+*.class
+*.log
+hs_err_pid*
+.sonar/
+
+# --- IDE ---
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+.factorypath
+*.swp
+.DS_Store
+Thumbs.db
+
+# --- Secretos y configuracion local (nunca versionar) ---
+.env
+.env.*
+!.env.example
+.quality.env
+*.pem
+*.key
+*.p12
+*.jks
+secrets/
+
+# --- Infraestructura ---
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+.terraform.lock.hcl.bak
+override.tf
+override.tf.json
+*_override.tf
+*.auto.tfvars
+terraform.tfvars
+# Configuracion del backend con datos de la cuenta (se versiona backend.hcl.example)
+backend.hcl
+
+# --- Reportes generados ---
+perf/k6/results/
+postman/results/
+dist/
+
+# --- Material de trabajo local (no forma parte del entregable) ---
+.cowork/

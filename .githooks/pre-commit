@@ -1,0 +1,3 @@
+#!/usr/bin/env sh
+# Gate de calidad previo a cada commit (instalar con scripts/quality/install-hooks.sh|ps1).
+exec sh "$(git rev-parse --show-toplevel)/scripts/quality/quality-gate.sh" --staged
