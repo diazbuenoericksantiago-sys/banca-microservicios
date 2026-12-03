@@ -362,6 +362,7 @@ Para levantarlo en una cuenta propia: `apply`, demo y `destroy`. Pasos, costos y
 | 12 | Forma del reporte | `formato=anidado` (cliente → cuentas con saldos y totales → movimientos) por defecto; `formato=plano` devuelve las filas del ejemplo. |
 | 13 | Saldo insuficiente: 400 o 422 | **422** con `code: SALDO_NO_DISPONIBLE`: la petición es válida, pero viola una regla de negocio. |
 | 14 | Postman v9.13.2 | Colección en formato v2.1, con scripts compatibles con v9 y con Newman 6. |
+| 15 | URL de ejemplo `http://{servidor}:{puerto}/api/{metodo}` | Se usa **`https://`** por el cifrado en tránsito (puerto 8443 por defecto). La colección arma `{{protocolo}}://{{servidor}}:{{puerto}}/api/...`. Una petición `http://` al gateway recibe 400 (*plain HTTP request sent to HTTPS port*). |
 
 ---
 
