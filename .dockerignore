@@ -1,0 +1,16 @@
+**/target/
+.git/
+.github/
+.idea/
+.vscode/
+.cowork/
+.env
+.quality.env
+secrets/
+deploy/terraform/
+deploy/helm/
+docs/
+postman/
+perf/
+*.md
+!**/src/**/*.md
