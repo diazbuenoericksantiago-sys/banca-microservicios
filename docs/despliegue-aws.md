@@ -231,7 +231,7 @@ cada una explícita en el código:
 |---|---|
 | Trivy AVD-AWS-0040: endpoint público de EKS | Necesario para que el operador y GitHub Actions lleguen a la API sin VPN ni runner propio. Se restringe por CIDR (`api_public_cidrs`, sin valor por defecto) y toda llamada se autentica con IAM. En producción: endpoint privado y runners dentro de la VPC. |
 | Trivy KSV-0109 en el ConfigMap `db-bootstrap` | Falso positivo: el script contiene la sentencia `ALTER ROLE ... PASSWORD`, pero las contraseñas llegan desde un Secret por variables de entorno (`\getenv`). |
-| Gitleaks `generic-api-key` en `modules/secrets` | Falso positivo: `private_key = ephemeral.tls_private_key.jwt.private_key_pem_pkcs8` es una referencia a un valor efímero que Terraform genera y escribe en Secrets Manager sin guardarlo en el estado. `.gitleaks.toml` admite solo referencias completas de Terraform (`ephemeral.`, `var.`, `local.`, `data.`, `module.`) en archivos `.tf`; un valor literal en esos archivos se sigue detectando. |
+| Gitleaks `generic-api-key` en `modules/secrets` | Falso positivo: `private_key = ephemeral.tls_private_key.jwt.private_key_pem_pkcs8` es una referencia a un valor efímero que Terraform genera y escribe en Secrets Manager sin guardarlo en el estado. `.gitleaks.toml` admite solo referencias completas de Terraform (`ephemeral.`, `var.`, `local.`, `data.`, `module.`) en archivos `.tf` y en la documentación `.md`, que la cita; un valor literal en esos archivos, o la referencia en cualquier otro tipo de archivo, se sigue detectando. |
 
 Otras decisiones conscientes, sin hallazgo de severidad media o superior:
 
