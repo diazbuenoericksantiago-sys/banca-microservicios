@@ -60,8 +60,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # Mismo reintento que en E2E: Maven Central a veces rechaza al runner durante un rato
       - name: Construir la imagen
-        run: docker build -f deploy/docker/Dockerfile --build-arg SERVICIO=${{ matrix.servicio }} -t banca/${{ matrix.servicio }}-service:ci .
+        env:
+          SERVICIO: ${{ matrix.servicio }}
+        run: |
+          for intento in 1 2 3; do
+            docker build -f deploy/docker/Dockerfile --build-arg SERVICIO="$SERVICIO" -t "banca/$SERVICIO-service:ci" . && break
+            if [ "$intento" -eq 3 ]; then exit 1; fi
+            sleep $((intento * 60))
+          done
 
       - name: Escanear la imagen (SO y dependencias de Java)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0

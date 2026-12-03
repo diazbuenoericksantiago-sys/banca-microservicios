@@ -25,8 +25,16 @@ jobs:
         with:
           node-version: "22"
 
+      # El build descarga Maven y las dependencias desde Maven Central, que a veces rechaza al runner durante un rato
+      # (el reintento corto del Dockerfile no alcanza): se reintenta el build completo con esperas de 1 y 2 minutos.
       - name: Levantar el stack
-        run: docker compose up -d --build --wait --wait-timeout 600
+        run: |
+          for intento in 1 2 3; do
+            docker compose build && break
+            if [ "$intento" -eq 3 ]; then exit 1; fi
+            sleep $((intento * 60))
+          done
+          docker compose up -d --wait --wait-timeout 600
 
       - name: Newman
         run: bash scripts/e2e/newman.sh
