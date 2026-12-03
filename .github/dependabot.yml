@@ -25,12 +25,20 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    ignore:
+      # Java 21 LTS es una decision de arquitectura: se aceptan parches y digests, no otra version mayor de la JVM
+      - dependency-name: eclipse-temurin
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker-compose
     directory: /
     schedule:
       interval: weekly
       day: monday
+    ignore:
+      # El Postgres local replica la version mayor de Aurora (modules/aurora, "16"): suben juntos o no suben
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: terraform
     directories:

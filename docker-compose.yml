@@ -40,7 +40,7 @@ services:
   # Secretos del entorno local (se ejecuta una vez y termina)
   # ---------------------------------------------------------------------------
   cert-init:
-    image: alpine:3.22
+    image: alpine:3.24
     command: ["/bin/sh", "/cert-init.sh"]
     volumes:
       - ./deploy/docker/cert-init.sh:/cert-init.sh:ro
@@ -99,7 +99,7 @@ services:
   # Kafka 4 (KRaft, sin ZooKeeper) con listener TLS
   # ---------------------------------------------------------------------------
   kafka:
-    image: apache/kafka:4.1.0
+    image: apache/kafka:4.3.1
     environment:
       CLUSTER_ID: banca-local-kraft-cluster1
       KAFKA_NODE_ID: 1
@@ -208,7 +208,7 @@ services:
   # Gateway: TLS, limite de frecuencia y de tamano, ruteo por prefijo
   # ---------------------------------------------------------------------------
   gateway:
-    image: nginxinc/nginx-unprivileged:1.29-alpine
+    image: nginxinc/nginx-unprivileged:1.31-alpine
     ports:
       - "${GATEWAY_PORT:-8443}:8443"
     volumes:
