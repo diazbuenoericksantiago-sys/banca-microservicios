@@ -373,7 +373,8 @@ Se despliega con `apply`, se hace la demo y se destruye con `destroy`. Pasos, co
 ├─ deploy/helm/  deploy/terraform/   Despliegue en AWS EKS
 ├─ postman/                     Colección v2.1 y environments (local, aws)
 ├─ perf/k6/                     Prueba de carga
-├─ scripts/                     e2e (Newman), perf (k6), db, dev (admin, JWE), iac (validación), quality (gate)
+├─ scripts/                     e2e (Newman), perf (k6), db, dev (admin, JWE), iac (validación), quality (gate),
+│                               package.sh (zip del entregable con git archive)
 ├─ docs/                        Arquitectura, funcional, seguridad, escalabilidad, eventos, calidad, ADRs, OpenAPI
 └─ docker-compose.yml
 ```
