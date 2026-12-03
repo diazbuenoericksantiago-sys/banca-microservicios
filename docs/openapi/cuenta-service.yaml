@@ -1,0 +1,661 @@
+openapi: 3.1.0
+info:
+  title: cuenta-service
+  description: "Cuentas, movimientos y reporte de estado de cuenta"
+  version: v1
+servers:
+- url: https://localhost:8443
+  description: Generated server url
+security:
+- bearer: []
+tags:
+- name: Movimientos
+  description: "Depositos, retiros y reversos"
+- name: Cuentas
+  description: Gestion de cuentas
+- name: Reportes
+  description: Estado de cuenta
+paths:
+  /api/movimientos/{movimientoId}:
+    get:
+      tags:
+      - Movimientos
+      summary: Consultar un movimiento
+      description: ADMIN o el titular; otro cliente recibe 404.
+      operationId: obtener
+      parameters:
+      - name: movimientoId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MovimientoResponse"
+    put:
+      tags:
+      - Movimientos
+      summary: Actualizar un movimiento
+      description: "Solo ADMIN y solo la descripcion. Valor, saldo y fecha se corrigen\
+        \ con un reverso."
+      operationId: reemplazar
+      parameters:
+      - name: movimientoId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MovimientoActualizarRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MovimientoResponse"
+    patch:
+      tags:
+      - Movimientos
+      summary: Modificar un movimiento
+      description: Solo ADMIN y solo la descripcion.
+      operationId: modificar
+      parameters:
+      - name: movimientoId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MovimientoActualizarRequest"
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/MovimientoActualizarRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MovimientoResponse"
+  /api/cuentas/{numeroCuenta}:
+    get:
+      tags:
+      - Cuentas
+      summary: Consultar una cuenta
+      description: ADMIN o el titular; otro cliente recibe 404.
+      operationId: obtener_1
+      parameters:
+      - name: numeroCuenta
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CuentaResponse"
+    put:
+      tags:
+      - Cuentas
+      summary: Actualizar una cuenta
+      description: Solo ADMIN. Admite If-Match.
+      operationId: reemplazar_1
+      parameters:
+      - name: numeroCuenta
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: If-Match
+        in: header
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuentaActualizarRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CuentaResponse"
+    patch:
+      tags:
+      - Cuentas
+      summary: Modificar una cuenta
+      description: Solo ADMIN. Cambia tipo y/o estado. Admite If-Match.
+      operationId: modificar_1
+      parameters:
+      - name: numeroCuenta
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: If-Match
+        in: header
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuentaModificarRequest"
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/CuentaModificarRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CuentaResponse"
+  /api/movimientos:
+    get:
+      tags:
+      - Movimientos
+      summary: Listar movimientos
+      description: ADMIN ve todos; un cliente solo los de sus cuentas. Fechas en formato
+        AAAA-MM-DD.
+      operationId: listar
+      parameters:
+      - name: numeroCuenta
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: "^\\d{6,20}$"
+      - name: fechaInicio
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: fechaFin
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: page
+        in: query
+        description: Zero-based page index (0..N)
+        required: false
+        schema:
+          type: integer
+          default: 0
+          minimum: 0
+      - name: size
+        in: query
+        description: The size of the page to be returned
+        required: false
+        schema:
+          type: integer
+          default: 20
+          minimum: 1
+      - name: sort
+        in: query
+        description: "Sorting criteria in the format: property,(asc|desc). Default\
+          \ sort order is ascending. Multiple sort criteria are supported."
+        required: false
+        schema:
+          type: array
+          default:
+          - "fecha,DESC"
+          items:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginaResponseMovimientoResponse"
+    post:
+      tags:
+      - Movimientos
+      summary: Registrar un movimiento
+      description: "ADMIN o el titular. Positivo = deposito, negativo = retiro. Sin\
+        \ saldo suficiente se responde 422 con el mensaje 'Saldo no disponible'."
+      operationId: registrar
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        description: UUID unico por operacion; reintentar con la misma clave es seguro
+        required: true
+        schema:
+          type: string
+          pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MovimientoRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MovimientoResponse"
+  /api/movimientos/{movimientoId}/reverso:
+    post:
+      tags:
+      - Movimientos
+      summary: Revertir un movimiento
+      description: Solo ADMIN. Un movimiento admite un unico reverso; revertir un
+        deposito exige saldo.
+      operationId: revertir
+      parameters:
+      - name: movimientoId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MovimientoResponse"
+  /api/cuentas:
+    get:
+      tags:
+      - Cuentas
+      summary: Listar cuentas
+      description: ADMIN ve todas o filtra por clienteId; un cliente solo ve las suyas.
+      operationId: listar_1
+      parameters:
+      - name: clienteId
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      - name: page
+        in: query
+        description: Zero-based page index (0..N)
+        required: false
+        schema:
+          type: integer
+          default: 0
+          minimum: 0
+      - name: size
+        in: query
+        description: The size of the page to be returned
+        required: false
+        schema:
+          type: integer
+          default: 20
+          minimum: 1
+      - name: sort
+        in: query
+        description: "Sorting criteria in the format: property,(asc|desc). Default\
+          \ sort order is ascending. Multiple sort criteria are supported."
+        required: false
+        schema:
+          type: array
+          default:
+          - "numeroCuenta,ASC"
+          items:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginaResponseCuentaResponse"
+    post:
+      tags:
+      - Cuentas
+      summary: Crear una cuenta
+      description: "Solo ADMIN. El cliente debe existir y estar activo (consistencia\
+        \ eventual: si su alta aun no llego por eventos se responde 422 CLIENTE_NO_DISPONIBLE)."
+      operationId: crear
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuentaCrearRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CuentaResponse"
+  /api/reportes:
+    get:
+      tags:
+      - Reportes
+      summary: Estado de cuenta (formato plano)
+      description: "ADMIN o el propio cliente (otro cliente recibe 404). Periodo maximo:\
+        \ 366 dias. Con formato=plano devuelve una fila por movimiento con las columnas\
+        \ del enunciado."
+      operationId: estadoDeCuenta
+      parameters:
+      - name: cliente
+        in: query
+        description: clienteId del cliente
+        required: true
+        schema:
+          type: string
+          pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      - name: fecha
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: "^\\d{4}-\\d{2}-\\d{2}(,\\d{4}-\\d{2}-\\d{2})?$"
+        example: "2022-02-01,2022-02-10"
+      - name: fechaInicio
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: fechaFin
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: formato
+        in: query
+        description: anidado | plano
+        required: false
+        schema:
+          type: string
+          default: anidado
+          pattern: ^anidado$
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - type: array
+                  items:
+                    $ref: "#/components/schemas/ReporteFilaResponse"
+                - $ref: "#/components/schemas/EstadoCuentaResponse"
+components:
+  schemas:
+    MovimientoActualizarRequest:
+      type: object
+      properties:
+        descripcion:
+          type: string
+          example: Retiro en cajero automatico
+          minLength: 1
+          pattern: "^[\\p{L}\\p{N}][\\p{L}\\p{N} .,#°º/:()-]{0,199}$"
+      required:
+      - descripcion
+    MovimientoResponse:
+      type: object
+      properties:
+        movimientoId:
+          type: string
+        numeroCuenta:
+          type: string
+          example: "478758"
+        fecha:
+          type: string
+          format: date-time
+        tipo:
+          type: string
+          example: RETIRO
+        valor:
+          type: number
+          example: -575.0
+        saldo:
+          type: number
+          example: 1425.0
+        descripcion:
+          type: string
+          example: Retiro de 575
+        reversoDe:
+          type: string
+    CuentaActualizarRequest:
+      type: object
+      properties:
+        tipo:
+          type: string
+          example: Corriente
+          minLength: 1
+          pattern: ^(?i)(ahorros|corriente)$
+        estado:
+          type: boolean
+          example: true
+      required:
+      - estado
+      - tipo
+    CuentaResponse:
+      type: object
+      properties:
+        numeroCuenta:
+          type: string
+          example: "478758"
+        tipo:
+          type: string
+          example: Ahorros
+        saldoInicial:
+          type: number
+          example: 2000.0
+        saldoDisponible:
+          type: number
+          example: 1425.0
+        estado:
+          type: boolean
+        clienteId:
+          type: string
+    MovimientoRequest:
+      type: object
+      properties:
+        numeroCuenta:
+          type: string
+          example: "478758"
+          minLength: 1
+          pattern: "^\\d{6,20}$"
+        valor:
+          type: number
+          example: -575.0
+        descripcion:
+          type: string
+          example: Retiro en ventanilla
+          pattern: "^[\\p{L}\\p{N}][\\p{L}\\p{N} .,#°º/:()-]{0,199}$"
+      required:
+      - numeroCuenta
+      - valor
+    CuentaCrearRequest:
+      type: object
+      properties:
+        numeroCuenta:
+          type: string
+          example: "478758"
+          minLength: 1
+          pattern: "^\\d{6,20}$"
+        tipo:
+          type: string
+          example: Ahorros
+          minLength: 1
+          pattern: ^(?i)(ahorros|corriente)$
+        saldoInicial:
+          type: number
+          example: 2000.0
+          minimum: 0.00
+        estado:
+          type: boolean
+          example: true
+        clienteId:
+          type: string
+          example: 6f1c2a9e-4b7d-4c1e-9a1f-3e2d1c0b9a87
+          minLength: 1
+          pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      required:
+      - clienteId
+      - numeroCuenta
+      - saldoInicial
+      - tipo
+    CuentaModificarRequest:
+      type: object
+      properties:
+        tipo:
+          type: string
+          example: Corriente
+          pattern: ^(?i)(ahorros|corriente)$
+        estado:
+          type: boolean
+          example: false
+    Cuenta:
+      type: object
+      properties:
+        numeroCuenta:
+          type: string
+        tipo:
+          type: string
+        saldoInicial:
+          type: number
+        saldoDisponible:
+          type: number
+        estado:
+          type: boolean
+        totalCreditos:
+          type: number
+        totalDebitos:
+          type: number
+        movimientos:
+          type: array
+          items:
+            $ref: "#/components/schemas/Movimiento"
+    EstadoCuentaResponse:
+      type: object
+      properties:
+        clienteId:
+          type: string
+        cliente:
+          type: string
+          example: Marianela Montalvo
+        fechaInicio:
+          type: string
+          format: date
+        fechaFin:
+          type: string
+          format: date
+        cuentas:
+          type: array
+          items:
+            $ref: "#/components/schemas/Cuenta"
+    Movimiento:
+      type: object
+      properties:
+        movimientoId:
+          type: string
+        fecha:
+          type: string
+          format: date-time
+        tipo:
+          type: string
+        valor:
+          type: number
+        saldo:
+          type: number
+        descripcion:
+          type: string
+    ReporteFilaResponse:
+      type: object
+      properties:
+        fecha:
+          type: string
+          format: date
+          example: 2022-02-10
+        cliente:
+          type: string
+          example: Marianela Montalvo
+        numeroCuenta:
+          type: string
+          example: "225487"
+        tipo:
+          type: string
+          example: Corriente
+        saldoInicial:
+          type: number
+          example: 100.0
+        estado:
+          type: boolean
+        movimiento:
+          type: number
+          example: 600.0
+        saldoDisponible:
+          type: number
+          example: 700.0
+    PaginaResponseMovimientoResponse:
+      type: object
+      properties:
+        contenido:
+          type: array
+          items:
+            $ref: "#/components/schemas/MovimientoResponse"
+        pagina:
+          type: integer
+          format: int32
+        tamano:
+          type: integer
+          format: int32
+        totalElementos:
+          type: integer
+          format: int64
+        totalPaginas:
+          type: integer
+          format: int32
+    PaginaResponseCuentaResponse:
+      type: object
+      properties:
+        contenido:
+          type: array
+          items:
+            $ref: "#/components/schemas/CuentaResponse"
+        pagina:
+          type: integer
+          format: int32
+        tamano:
+          type: integer
+          format: int32
+        totalElementos:
+          type: integer
+          format: int64
+        totalPaginas:
+          type: integer
+          format: int32
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

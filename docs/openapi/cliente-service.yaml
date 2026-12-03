@@ -1,0 +1,455 @@
+openapi: 3.1.0
+info:
+  title: cliente-service
+  description: Gestion de clientes y emision de tokens de acceso
+  version: v1
+servers:
+- url: https://localhost:8443
+  description: Generated server url
+security:
+- bearer: []
+tags:
+- name: Autenticacion
+  description: Emision de tokens JWT
+- name: Clientes
+  description: Gestion de clientes
+- name: Seguridad
+  description: Llaves publicas
+paths:
+  /api/clientes/{clienteId}:
+    get:
+      tags:
+      - Clientes
+      summary: Consultar un cliente
+      description: ADMIN o el propio cliente; otro cliente recibe 404.
+      operationId: obtener
+      parameters:
+      - name: clienteId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClienteResponse"
+    put:
+      tags:
+      - Clientes
+      summary: Reemplazar un cliente
+      description: Solo ADMIN. Admite If-Match.
+      operationId: reemplazar
+      parameters:
+      - name: clienteId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: If-Match
+        in: header
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClienteReemplazarRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClienteResponse"
+    delete:
+      tags:
+      - Clientes
+      summary: Eliminar un cliente
+      description: Solo ADMIN. Eliminacion logica + ClienteEliminado.
+      operationId: eliminar
+      parameters:
+      - name: clienteId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: If-Match
+        in: header
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+    patch:
+      tags:
+      - Clientes
+      summary: Modificar un cliente
+      description: "ADMIN cualquier dato; el propio cliente solo direccion, telefono\
+        \ y contrasena."
+      operationId: modificar
+      parameters:
+      - name: clienteId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: If-Match
+        in: header
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClienteModificarRequest"
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/ClienteModificarRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClienteResponse"
+  /api/clientes:
+    get:
+      tags:
+      - Clientes
+      summary: Listar clientes
+      description: "Solo ADMIN. Orden permitido: nombre, creadoEn."
+      operationId: listar
+      parameters:
+      - name: page
+        in: query
+        description: Zero-based page index (0..N)
+        required: false
+        schema:
+          type: integer
+          default: 0
+          minimum: 0
+      - name: size
+        in: query
+        description: The size of the page to be returned
+        required: false
+        schema:
+          type: integer
+          default: 20
+          minimum: 1
+      - name: sort
+        in: query
+        description: "Sorting criteria in the format: property,(asc|desc). Default\
+          \ sort order is ascending. Multiple sort criteria are supported."
+        required: false
+        schema:
+          type: array
+          default:
+          - "nombre,ASC"
+          items:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginaResponseClienteResponse"
+    post:
+      tags:
+      - Clientes
+      summary: Registrar un cliente
+      description: Solo ADMIN. Publica el evento ClienteCreado.
+      operationId: crear
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClienteCrearRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClienteResponse"
+  /api/auth/token:
+    post:
+      tags:
+      - Autenticacion
+      summary: Obtener un token
+      description: "Clientes: usuario = identificacion. Operadores: su usuario. Bloqueo\
+        \ tras 5 fallos."
+      operationId: token
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+  /api/seguridad/jwks:
+    get:
+      tags:
+      - Seguridad
+      summary: Llaves publicas (JWKS)
+      operationId: jwks
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: array
+                  items:
+                    type: object
+                    additionalProperties: {}
+  /api/clientes/me:
+    get:
+      tags:
+      - Clientes
+      summary: Consultar mis datos
+      operationId: me
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClienteResponse"
+components:
+  schemas:
+    ClienteReemplazarRequest:
+      type: object
+      description: Reemplazo completo de un cliente
+      properties:
+        nombre:
+          type: string
+          maxLength: 120
+          minLength: 0
+          pattern: "^\\p{L}[\\p{L} .'-]{1,119}$"
+        genero:
+          type: string
+          enum:
+          - MASCULINO
+          - FEMENINO
+          - OTRO
+        edad:
+          type: integer
+          format: int32
+          maximum: 120
+          minimum: 18
+        direccion:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "^[\\p{L}\\p{N}][\\p{L}\\p{N} .,#°º/-]{2,199}$"
+        telefono:
+          type: string
+          minLength: 1
+          pattern: "^\\+?\\d{7,15}$"
+        estado:
+          type: boolean
+        contrasena:
+          type: string
+          maxLength: 72
+          minLength: 1
+          writeOnly: true
+      required:
+      - direccion
+      - edad
+      - estado
+      - genero
+      - nombre
+      - telefono
+    ClienteResponse:
+      type: object
+      description: Cliente
+      properties:
+        clienteId:
+          type: string
+          example: 6f1c2a9e-4b7d-4c1e-9a1f-3e2d1c0b9a87
+        nombre:
+          type: string
+          example: Jose Lema
+        genero:
+          type: string
+          enum:
+          - MASCULINO
+          - FEMENINO
+          - OTRO
+        edad:
+          type: integer
+          format: int32
+        identificacion:
+          type: string
+          example: '******0001'
+        direccion:
+          type: string
+          example: Otavalo sn y principal
+        telefono:
+          type: string
+          example: '******785'
+        estado:
+          type: boolean
+    ClienteCrearRequest:
+      type: object
+      description: Alta de un cliente
+      properties:
+        nombre:
+          type: string
+          example: Jose Lema
+          maxLength: 120
+          minLength: 0
+          pattern: "^\\p{L}[\\p{L} .'-]{1,119}$"
+        genero:
+          type: string
+          enum:
+          - MASCULINO
+          - FEMENINO
+          - OTRO
+          example: MASCULINO
+        edad:
+          type: integer
+          format: int32
+          example: 35
+          maximum: 120
+          minimum: 18
+        identificacion:
+          type: string
+          example: "1000000001"
+          minLength: 1
+          pattern: "^\\d{10}(\\d{3})?$"
+        direccion:
+          type: string
+          example: Otavalo sn y principal
+          maxLength: 200
+          minLength: 0
+          pattern: "^[\\p{L}\\p{N}][\\p{L}\\p{N} .,#°º/-]{2,199}$"
+        telefono:
+          type: string
+          example: "098254785"
+          minLength: 1
+          pattern: "^\\+?\\d{7,15}$"
+        contrasena:
+          type: string
+          example: "1234"
+          maxLength: 72
+          minLength: 0
+          writeOnly: true
+        estado:
+          type: boolean
+          example: true
+      required:
+      - contrasena
+      - direccion
+      - edad
+      - genero
+      - identificacion
+      - nombre
+      - telefono
+    LoginRequest:
+      type: object
+      description: Credenciales de acceso
+      properties:
+        usuario:
+          type: string
+          example: "1000000001"
+          maxLength: 50
+          minLength: 0
+        contrasena:
+          type: string
+          example: "1234"
+          maxLength: 72
+          minLength: 0
+          writeOnly: true
+      required:
+      - contrasena
+      - usuario
+    TokenResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+        expiresIn:
+          type: integer
+          format: int64
+        rol:
+          type: string
+    ClienteModificarRequest:
+      type: object
+      description: Modificacion parcial de un cliente
+      properties:
+        nombre:
+          type: string
+          maxLength: 120
+          minLength: 0
+          pattern: "^\\p{L}[\\p{L} .'-]{1,119}$"
+        genero:
+          type: string
+          enum:
+          - MASCULINO
+          - FEMENINO
+          - OTRO
+        edad:
+          type: integer
+          format: int32
+          maximum: 120
+          minimum: 18
+        direccion:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "^[\\p{L}\\p{N}][\\p{L}\\p{N} .,#°º/-]{2,199}$"
+        telefono:
+          type: string
+          pattern: "^\\+?\\d{7,15}$"
+        estado:
+          type: boolean
+        contrasena:
+          type: string
+          maxLength: 72
+          minLength: 1
+          writeOnly: true
+    PaginaResponseClienteResponse:
+      type: object
+      properties:
+        contenido:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClienteResponse"
+        pagina:
+          type: integer
+          format: int32
+        tamano:
+          type: integer
+          format: int32
+        totalElementos:
+          type: integer
+          format: int64
+        totalPaginas:
+          type: integer
+          format: int32
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
