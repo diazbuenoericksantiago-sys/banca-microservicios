@@ -3,6 +3,10 @@
 El entorno `demo` se levanta para la demostración y se destruye al terminar. Todo está en
 [`deploy/terraform`](../deploy/terraform) (infraestructura) y [`deploy/helm`](../deploy/helm) (aplicación).
 
+> **Estado de esta entrega:** la IaC está validada (ver [Validación local de la IaC](#validación-local-de-la-iac); en
+> CI corre en cada push), pero no se aplicó en una cuenta real para no incurrir en costos. Esta guía es el
+> procedimiento para hacerlo.
+
 ## Arquitectura
 
 ```mermaid

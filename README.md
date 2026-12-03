@@ -335,7 +335,11 @@ Infraestructura como código en [`deploy/terraform`](deploy/terraform) y chart H
 - ALB con TLS;
 - HPA y VPA.
 
-Se despliega con `apply`, se hace la demo y se destruye con `destroy`. Pasos, costos y destrucción en
+**Estado: validado, no desplegado.** En cada push, el job *Infraestructura como codigo* de CI pasa
+`terraform validate`, tflint, Trivy, `helm lint` y kubeconform. No se aplicó en una cuenta real para no incurrir en
+costos: EKS, MSK y Aurora suman ≈ USD 9–10 por día.
+
+Para levantarlo en una cuenta propia: `apply`, demo y `destroy`. Pasos, costos y destrucción en
 [`docs/despliegue-aws.md`](docs/despliegue-aws.md).
 
 ---
