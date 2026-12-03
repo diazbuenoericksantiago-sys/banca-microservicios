@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>com.banca</groupId>
+    <artifactId>banca-microservicios</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>cuenta-service</artifactId>
+  <packaging>pom</packaging>
+  <name>Cuenta Service</name>
+  <description>Microservicio de Cuentas y Movimientos: CRU, registro de movimientos, reportes y consumo de eventos de cliente.</description>
+
+  <modules>
+    <module>cuenta-domain</module>
+    <module>cuenta-application</module>
+    <module>cuenta-infrastructure</module>
+    <module>cuenta-boot</module>
+  </modules>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>com.banca</groupId>
+        <artifactId>cuenta-application</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.banca</groupId>
+        <artifactId>cuenta-domain</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.banca</groupId>
+        <artifactId>cuenta-infrastructure</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+</project>

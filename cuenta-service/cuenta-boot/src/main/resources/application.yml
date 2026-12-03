@@ -1,0 +1,150 @@
+# Configuracion de cuenta-service. Los valores sensibles llegan por variables de entorno o secretos montados;
+# los defaults solo sirven para desarrollo local.
+spring:
+  application:
+    name: cuenta-service
+  config:
+    # Secretos montados como archivos (Docker / Kubernetes): el nombre de cada archivo es la propiedad
+    import: optional:configtree:${SECRETS_DIR:/run/secrets/app/}
+  threads:
+    virtual:
+      enabled: true
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/cuentas_db}
+    username: ${DB_USERNAME:cuenta_app}
+    password: ${DB_PASSWORD:}
+    # Pool de escritura (primario). Pool fijo: replicas_max x (escritura + lectura) <= max_connections - reserva
+    hikari:
+      pool-name: cuenta-writer
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      minimum-idle: ${DB_POOL_SIZE:10}
+      connection-timeout: 3000
+      validation-timeout: 1000
+      max-lifetime: 1500000
+      keepalive-time: 120000
+      leak-detection-threshold: 20000
+      data-source-properties:
+        ApplicationName: cuenta-writer
+        reWriteBatchedInserts: true
+        tcpKeepAlive: true
+        # Ninguna sentencia ni espera de bloqueo retiene una conexion indefinidamente
+        options: "-c statement_timeout=5000 -c lock_timeout=3000 -c idle_in_transaction_session_timeout=10000"
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        # Mapeo solo por anotaciones: sin orm.xml ni hbm.xml (jaxb-runtime esta excluido del classpath)
+        xml_mapping_enabled: false
+        jdbc:
+          batch_size: 50
+          time_zone: UTC
+        order_inserts: true
+        order_updates: true
+        query:
+          in_clause_parameter_padding: true
+          fail_on_pagination_over_collection_fetch: true
+  flyway:
+    locations: classpath:db/migration
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: cuenta-service
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      isolation-level: read_committed
+      max-poll-records: 100
+      properties:
+        session.timeout.ms: 30000
+        max.poll.interval.ms: 120000
+    listener:
+      ack-mode: record
+      observation-enabled: true
+    producer:
+      # Solo publica en la DLT
+      acks: all
+      properties:
+        enable.idempotence: true
+        delivery.timeout.ms: 15000
+        request.timeout.ms: 5000
+        max.block.ms: 5000
+    admin:
+      fail-fast: false
+
+server:
+  port: ${SERVER_PORT:8082}
+  shutdown: graceful
+  forward-headers-strategy: framework
+  max-http-request-header-size: 16KB
+  tomcat:
+    connection-timeout: 5s
+    max-swallow-size: 128KB
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  metrics:
+    tags:
+      application: ${spring.application.name}
+  info:
+    env:
+      enabled: false
+
+resilience4j:
+  bulkhead:
+    instances:
+      # Reportes concurrentes por instancia: menor que el pool de lectura para no agotarlo
+      reportes:
+        max-concurrent-calls: ${REPORTES_CONCURRENTES:4}
+        max-wait-duration: 200ms
+
+# Documentacion OpenAPI: activa en local; en produccion se desactiva con API_DOCS_ENABLED=false
+springdoc:
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:true}
+    path: /docs/cuentas/v3/api-docs
+  swagger-ui:
+    enabled: ${API_DOCS_ENABLED:true}
+    path: /docs/cuentas/swagger-ui.html
+  default-produces-media-type: application/json
+
+banca:
+  chassis:
+    security:
+      jwt-public-key: ${JWT_PUBLIC_KEY:file:/run/secrets/jwt-public.pem}
+  cuenta:
+    eventos:
+      topico-clientes: ${KAFKA_TOPICO_CLIENTES:clientes.v1.eventos}
+      replicas: ${KAFKA_REPLICAS:1}
+      retencion: P7D
+    idempotencia:
+      retencion: PT24H
+    reportes:
+      zona: ${ZONA_BANCO:America/Guayaquil}
+    datasource:
+      # En AWS apunta al endpoint de lectura de Aurora; vacio = misma base que el escritor
+      lectura-url: ${DB_READER_URL:}
+      lectura:
+        hikari:
+          pool-name: cuenta-reader
+          maximum-pool-size: ${DB_READER_POOL_SIZE:6}
+          minimum-idle: ${DB_READER_POOL_SIZE:6}
+          connection-timeout: 3000
+          validation-timeout: 1000
+          max-lifetime: 1500000
+          keepalive-time: 120000
+          leak-detection-threshold: 20000
+          data-source-properties:
+            ApplicationName: cuenta-reader
+            tcpKeepAlive: true
+            options: "-c statement_timeout=10000 -c idle_in_transaction_session_timeout=15000"

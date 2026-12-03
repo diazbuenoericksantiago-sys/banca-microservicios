@@ -21,6 +21,7 @@
   <modules>
     <module>platform/chassis-starter</module>
     <module>cliente-service</module>
+    <module>cuenta-service</module>
   </modules>
 
   <properties>
