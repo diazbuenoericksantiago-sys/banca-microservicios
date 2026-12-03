@@ -1,0 +1,252 @@
+# Despliegue manual del entorno demo en AWS (ver docs/despliegue-aws.md).
+#
+# Requiere el environment "demo" de GitHub (con revisores obligatorios) y estas variables del environment
+# (no hay secretos: la autenticacion es OIDC):
+#   AWS_REGION              p. ej. us-east-1
+#   AWS_DEPLOY_ROLE_ARN     salida github_deploy_role_arn de deploy/terraform/bootstrap
+#   TF_STATE_BUCKET         salida state_bucket de bootstrap
+#   TF_STATE_KMS_KEY_ARN    salida state_kms_key_arn de bootstrap
+#   EKS_API_CIDRS           CIDR del operador en JSON, p. ej. ["203.0.113.10/32"]
+#   EKS_ADMIN_ROLE_ARNS     (opcional) roles administradores del cluster en JSON, p. ej. {"operador":"arn:..."}
+#   ENABLE_WAF              (opcional) true para crear el WAF
+name: Deploy demo (AWS)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Despliegue y destruccion nunca corren a la vez
+concurrency:
+  group: aws-demo
+  cancel-in-progress: false
+
+env:
+  TF_DIR: deploy/terraform/envs/demo
+  TF_IN_AUTOMATION: "1"
+  TERRAFORM_VERSION: 1.17.3
+  HELM_VERSION: v4.3.2
+  AWS_REGION: ${{ vars.AWS_REGION }}
+  TF_VAR_region: ${{ vars.AWS_REGION }}
+  TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+  TF_STATE_KMS_KEY_ARN: ${{ vars.TF_STATE_KMS_KEY_ARN }}
+  EKS_API_CIDRS: ${{ vars.EKS_API_CIDRS }}
+
+jobs:
+  registro:
+    name: Repositorios de imagenes
+    runs-on: ubuntu-24.04
+    environment: demo
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+      - name: Terraform init
+        run: >-
+          terraform -chdir="$TF_DIR" init -input=false
+          -backend-config="bucket=$TF_STATE_BUCKET"
+          -backend-config="region=$AWS_REGION"
+          -backend-config="kms_key_id=$TF_STATE_KMS_KEY_ARN"
+      # ECR primero: las imagenes deben existir antes de instalar los charts
+      - name: ECR
+        env:
+          TF_VAR_api_public_cidrs: ${{ vars.EKS_API_CIDRS }}
+        run: terraform -chdir="$TF_DIR" apply -input=false -auto-approve -target=module.ecr
+
+  imagenes:
+    name: Imagen ${{ matrix.servicio }} (${{ matrix.sufijo }})
+    needs: registro
+    runs-on: ${{ matrix.runner }}
+    environment: demo
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: true
+      matrix:
+        servicio: [cliente, cuenta]
+        plataforma: [linux/amd64, linux/arm64]
+        include:
+          - plataforma: linux/amd64
+            runner: ubuntu-24.04
+            sufijo: amd64
+          # Runner arm64 nativo: el build (Maven y entrenamiento CDS) no pasa por emulacion
+          - plataforma: linux/arm64
+            runner: ubuntu-24.04-arm
+            sufijo: arm64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Las etiquetas de ECR son inmutables: si este commit ya se publico, no se reconstruye
+      - name: Imagen ya publicada
+        id: existe
+        env:
+          REPOSITORIO: banca/${{ matrix.servicio }}-service
+        run: |
+          if aws ecr describe-images --repository-name "$REPOSITORIO" --image-ids imageTag="$GITHUB_SHA" > /dev/null 2>&1; then
+            echo "si=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "si=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Construir y publicar por digest
+        id: build
+        if: steps.existe.outputs.si == 'false'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          platforms: ${{ matrix.plataforma }}
+          build-args: SERVICIO=${{ matrix.servicio }}
+          provenance: false
+          cache-from: type=gha,scope=${{ matrix.servicio }}-${{ matrix.sufijo }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.servicio }}-${{ matrix.sufijo }}
+          outputs: type=image,name=${{ steps.ecr.outputs.registry }}/banca/${{ matrix.servicio }}-service,push-by-digest=true,name-canonical=true,push=true
+
+      - name: Guardar digest
+        if: steps.existe.outputs.si == 'false'
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          ARCHIVO: ${{ matrix.servicio }}-${{ matrix.sufijo }}
+        run: |
+          mkdir -p digests
+          echo "$DIGEST" > "digests/$ARCHIVO"
+      - if: steps.existe.outputs.si == 'false'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digest-${{ matrix.servicio }}-${{ matrix.sufijo }}
+          path: digests/*
+          retention-days: 1
+
+  manifiestos:
+    name: Imagenes multi-arquitectura
+    needs: imagenes
+    runs-on: ubuntu-24.04
+    environment: demo
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: digest-*
+          merge-multiple: true
+          path: digests
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Lista de manifiestos con la etiqueta del commit
+        env:
+          REGISTRO: ${{ steps.ecr.outputs.registry }}
+        run: |
+          for svc in cliente cuenta; do
+            if [ ! -f "digests/$svc-amd64" ]; then
+              echo "$svc-service:$GITHUB_SHA ya existia"
+              continue
+            fi
+            repo="$REGISTRO/banca/$svc-service"
+            docker buildx imagetools create -t "$repo:$GITHUB_SHA" \
+              "$repo@$(cat "digests/$svc-amd64")" "$repo@$(cat "digests/$svc-arm64")"
+            docker buildx imagetools inspect "$repo:$GITHUB_SHA"
+          done
+
+  desplegar:
+    name: Infraestructura y microservicios
+    needs: manifiestos
+    runs-on: ubuntu-24.04
+    environment: demo
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TF_VAR_enable_waf: ${{ vars.ENABLE_WAF || 'false' }}
+      TF_VAR_cluster_admin_role_arns: ${{ vars.EKS_ADMIN_ROLE_ARNS || '{}' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-duration-seconds: 3600
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: ${{ env.HELM_VERSION }}
+
+      # La API de EKS solo acepta los CIDR del operador y la IP de este runner (cambia en cada ejecucion)
+      - name: CIDR con acceso a la API de Kubernetes
+        run: |
+          ip="$(curl -fsS https://checkip.amazonaws.com | tr -d '[:space:]')"
+          echo "TF_VAR_api_public_cidrs=$(jq -cn --argjson base "$EKS_API_CIDRS" --arg ip "$ip/32" '$base + [$ip] | unique')" >> "$GITHUB_ENV"
+
+      - name: Terraform init
+        run: >-
+          terraform -chdir="$TF_DIR" init -input=false
+          -backend-config="bucket=$TF_STATE_BUCKET"
+          -backend-config="region=$AWS_REGION"
+          -backend-config="kms_key_id=$TF_STATE_KMS_KEY_ARN"
+
+      # Primero el cluster (y su lista de CIDR): asi el resto del plan puede leer la API de Kubernetes
+      - name: Cluster EKS
+        run: terraform -chdir="$TF_DIR" apply -input=false -auto-approve -target=module.eks
+
+      - name: Infraestructura y plataforma
+        run: |
+          terraform -chdir="$TF_DIR" plan -input=false -out=demo.tfplan
+          terraform -chdir="$TF_DIR" apply -input=false demo.tfplan
+
+      - name: Microservicios (Helm)
+        run: |
+          cluster="$(terraform -chdir="$TF_DIR" output -raw cluster_name)"
+          namespace="$(terraform -chdir="$TF_DIR" output -raw namespace)"
+          aws eks update-kubeconfig --name "$cluster" --region "$AWS_REGION"
+          terraform -chdir="$TF_DIR" output -json helm_values > "$RUNNER_TEMP/helm-values.json"
+          for svc in cliente cuenta; do
+            jq -r ".\"$svc-service\"" "$RUNNER_TEMP/helm-values.json" > "$RUNNER_TEMP/$svc-entorno.yaml"
+            helm upgrade --install "$svc-service" deploy/helm/banca-service -n "$namespace" \
+              -f "deploy/helm/banca-service/values-$svc.yaml" -f "$RUNNER_TEMP/$svc-entorno.yaml" \
+              --set image.tag="$GITHUB_SHA" --wait --timeout 15m
+          done
+
+      - name: Prueba de humo a traves del ALB
+        run: |
+          namespace="$(terraform -chdir="$TF_DIR" output -raw namespace)"
+          for _ in $(seq 1 60); do
+            alb="$(kubectl -n "$namespace" get ingress cliente-service -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')"
+            # -k: certificado autofirmado de la demo (sin dominio propio)
+            if [ -n "$alb" ] && curl -fsSk "https://$alb/api/seguridad/jwks" > /dev/null; then
+              echo "### ALB listo: https://$alb" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::El ALB no respondio en 10 minutos"
+          exit 1

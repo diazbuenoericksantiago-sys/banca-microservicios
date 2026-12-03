@@ -1,0 +1,65 @@
+# Integracion continua: el mismo gate que el pre-commit local, mas las pruebas de integracion y Karate.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build, pruebas y cobertura
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      # Spotless, unitarias, ArchUnit, JaCoCo >= 80 % por modulo, integracion (Testcontainers) y Karate
+      - name: Verificar
+        run: ./mvnw -B -ntp install
+
+      - name: Javadoc
+        run: ./mvnw -B -ntp javadoc:aggregate
+
+      - name: BaseDatos.sql al dia con las migraciones
+        run: bash scripts/db/generate-basedatos.sh --check
+
+      - name: Reportes de pruebas y cobertura
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reportes
+          retention-days: 14
+          path: |
+            **/target/surefire-reports/
+            **/target/failsafe-reports/
+            **/target/site/jacoco/
+            **/target/karate-reports/
+
+  iac:
+    name: Infraestructura como codigo
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # terraform fmt/validate, tflint, helm lint, kubeconform y trivy (en contenedores)
+      - name: Validar Terraform y Helm
+        run: sh scripts/iac/validate.sh
+
+      # Sintaxis, expresiones y shellcheck de los bloques run de los workflows
+      - name: Validar los workflows
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -no-color
