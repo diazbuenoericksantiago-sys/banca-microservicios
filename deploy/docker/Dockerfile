@@ -11,7 +11,7 @@
 #
 # Las imagenes base van fijadas por digest (indice multi-arquitectura amd64/arm64); Dependabot las actualiza.
 # -----------------------------------------------------------------------------
-FROM eclipse-temurin:21-jdk@sha256:c861c938f5ca89b5f2c22ac53d1dc270a1b029bace4fbccb6aa7966d569656d0 AS build
+FROM eclipse-temurin:24-jdk@sha256:7493205ffe6caa8074fa8a06a276bb1c5ac41d3dd0fd43a0db66d7f776e80b3e AS build
 ARG SERVICIO
 WORKDIR /src
 COPY .mvn/ .mvn/
@@ -24,7 +24,7 @@ RUN --mount=type=cache,target=/root/.m2 \
     ./mvnw -B -ntp -pl "${SERVICIO}-service/${SERVICIO}-boot" -am package \
       -DskipTests -Djacoco.skip=true -Dspotless.check.skip=true -Dmaven.javadoc.skip=true
 
-FROM eclipse-temurin:21-jdk@sha256:c861c938f5ca89b5f2c22ac53d1dc270a1b029bace4fbccb6aa7966d569656d0 AS capas
+FROM eclipse-temurin:24-jdk@sha256:7493205ffe6caa8074fa8a06a276bb1c5ac41d3dd0fd43a0db66d7f776e80b3e AS capas
 ARG SERVICIO
 WORKDIR /capas
 COPY --from=build /src/${SERVICIO}-service/${SERVICIO}-boot/target/${SERVICIO}-service.jar app.jar
@@ -32,7 +32,7 @@ COPY deploy/docker/GenerarLlavesCds.java /tmp/
 RUN java -Djarmode=tools -jar app.jar extract --layers --destination extraido && \
     java /tmp/GenerarLlavesCds.java /capas/llaves-cds
 
-FROM eclipse-temurin:21-jre-alpine@sha256:5d7689f47d670aca766b9503a70bccc2d73b4eb9221ae8f714ae958313c4ce70 AS runtime
+FROM eclipse-temurin:25-jre-alpine@sha256:69c2a26e9894016e274c880fa542956d005b3755f84db765145185e87405bd89 AS runtime
 ARG SERVICIO
 LABEL org.opencontainers.image.title="${SERVICIO}-service" \
       org.opencontainers.image.source="https://github.com/diazbuenoericksantiago-sys/banca-microservicios" \
