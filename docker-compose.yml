@@ -99,7 +99,7 @@ services:
   # Kafka 4 (KRaft, sin ZooKeeper) con listener TLS
   # ---------------------------------------------------------------------------
   kafka:
-    image: apache/kafka:4.1.0
+    image: apache/kafka:4.3.1
     environment:
       CLUSTER_ID: banca-local-kraft-cluster1
       KAFKA_NODE_ID: 1
