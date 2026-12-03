@@ -59,6 +59,9 @@ jobs:
       # terraform fmt/validate, tflint, helm lint, kubeconform y trivy (en contenedores)
       - name: Validar Terraform y Helm
         run: sh scripts/iac/validate.sh
+        env:
+          # tflint descarga su plugin desde la API de GitHub; sin token, el limite anonimo del runner se agota
+          GITHUB_TOKEN: ${{ github.token }}
 
       # Sintaxis, expresiones y shellcheck de los bloques run de los workflows
       - name: Validar los workflows

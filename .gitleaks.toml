@@ -1,0 +1,20 @@
+# Gitleaks: reglas por defecto mas una sola excepcion, acotada a una regla.
+# generic-api-key confunde las referencias de Terraform con valores, por ejemplo
+#   private_key = ephemeral.tls_private_key.jwt.private_key_pem_pkcs8
+# Solo se permite cuando el "secreto" es una referencia completa (ephemeral., var., local., data., module.)
+# dentro de un archivo .tf; un valor literal en esos mismos archivos, o la misma referencia en otro tipo de archivo,
+# se sigue detectando. Va en la regla y no como excepcion global: en una global la ruta sola ya excluye el archivo.
+# Excepcion documentada en docs/despliegue-aws.md#excepciones-documentadas.
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "Referencias de Terraform, no valores"
+condition = "AND"
+paths = ['''\.tf$''']
+regexTarget = "secret"
+regexes = ['''^(ephemeral|var|local|data|module)\.[\w.-]+$''']

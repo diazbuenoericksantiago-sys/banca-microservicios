@@ -74,7 +74,9 @@ for raiz in bootstrap envs/demo; do
 done
 
 step "tflint (ruleset de AWS)"
-docker run --rm $USUARIO -e HOME=/tmp -e TFLINT_PLUGIN_DIR=/plugins \
+# tflint --init descarga el plugin desde la API de GitHub. En CI la IP del runner agota el limite anonimo, asi que
+# se pasa GITHUB_TOKEN si existe (docker no define la variable en el contenedor cuando no esta en el entorno).
+docker run --rm $USUARIO -e HOME=/tmp -e TFLINT_PLUGIN_DIR=/plugins -e GITHUB_TOKEN \
   -v "$ROOT:/repo" -v "$ROOT/$SALIDA/cache/tflint:/plugins" -w /repo/deploy/terraform --entrypoint sh "$TFLINT_IMAGE" \
   -c 'tflint --init --config /repo/deploy/terraform/.tflint.hcl > /dev/null && tflint --recursive --config /repo/deploy/terraform/.tflint.hcl --format compact'
 
