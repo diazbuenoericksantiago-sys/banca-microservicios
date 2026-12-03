@@ -208,7 +208,7 @@ services:
   # Gateway: TLS, limite de frecuencia y de tamano, ruteo por prefijo
   # ---------------------------------------------------------------------------
   gateway:
-    image: nginxinc/nginx-unprivileged:1.29-alpine
+    image: nginxinc/nginx-unprivileged:1.31-alpine
     ports:
       - "${GATEWAY_PORT:-8443}:8443"
     volumes:
