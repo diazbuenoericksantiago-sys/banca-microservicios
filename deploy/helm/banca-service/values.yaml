@@ -1,0 +1,116 @@
+# Valores comunes. Cada servicio agrega los suyos (values-cliente.yaml / values-cuenta.yaml) y Terraform genera
+# los del entorno (salida helm_values: imagen, endpoints de Aurora y MSK, WAF, CIDR).
+#
+#   helm upgrade --install cliente-service deploy/helm/banca-service -n banca \
+#     -f deploy/helm/banca-service/values-cliente.yaml -f entorno-cliente.yaml --set image.tag=<sha>
+
+nameOverride: ""
+fullnameOverride: ""
+
+image:
+  repository: ""
+  # Etiqueta inmutable: el SHA del commit
+  tag: ""
+  pullPolicy: IfNotPresent
+
+containerPort: 8080
+
+# Solo se usa con autoscaling.enabled=false
+replicaCount: 2
+
+# Memoria: request = limit (sin sobrecompromiso; la JVM toma el 75 % como heap). VPA la ajusta.
+resources:
+  requests:
+    cpu: 500m
+    memory: 768Mi
+  limits:
+    cpu: "1"
+    memory: 768Mi
+
+# Escalado horizontal por CPU, con estabilizacion para no oscilar
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+  scaleUp:
+    stabilizationWindowSeconds: 0
+    podsPerPeriod: 2
+    percentPerPeriod: 100
+    periodSeconds: 30
+  scaleDown:
+    stabilizationWindowSeconds: 300
+    podsPerPeriod: 1
+    periodSeconds: 60
+
+# Escalado vertical solo de memoria: no compite con el HPA (CPU). Recreate porque la JVM fija el heap al arrancar.
+vpa:
+  enabled: true
+  updateMode: Recreate
+  minMemory: 512Mi
+  maxMemory: 2Gi
+
+pdb:
+  enabled: true
+  minAvailable: 1
+
+# Apagado ordenado: preStop (el ALB deja de enviar trafico) + graceful shutdown de Spring (20 s)
+terminationGracePeriodSeconds: 45
+preStopSleepSeconds: 10
+
+probes:
+  startup:
+    path: /actuator/health/liveness
+    periodSeconds: 5
+    failureThreshold: 36
+  liveness:
+    path: /actuator/health/liveness
+    periodSeconds: 10
+    failureThreshold: 3
+  readiness:
+    path: /actuator/health/readiness
+    periodSeconds: 5
+    failureThreshold: 3
+
+serviceAccount:
+  # El nombre (por defecto, el del release) debe coincidir con la asociacion de Pod Identity de Terraform
+  name: ""
+
+ingress:
+  enabled: true
+  className: banca-alb
+  paths: []
+  # WAF opcional (salida waf_acl_arn de Terraform)
+  wafAclArn: null
+  healthcheckPath: /actuator/health/readiness
+
+# Secretos desde Secrets Manager, montados como archivos en /run/secrets (los de app/ los lee configtree)
+externalSecret:
+  enabled: true
+  store: aws-secrets-manager
+  prefix: banca/demo
+  refreshInterval: 1h
+  files: []
+  #  - path: app/spring.datasource.password
+  #    remoteKey: db/cliente
+  #    property: app_password
+
+# CA de RDS (ConfigMap del chart banca-platform), montada en /run/secrets/ca.crt
+rdsCaConfigMap: rds-ca
+
+# Entrada solo al puerto HTTP y solo desde las subredes del ALB y de los nodos (probes del kubelet)
+networkPolicy:
+  enabled: true
+  albCidrs: []
+  nodeCidrs: []
+
+# Variables de entorno comunes. Kafka: TLS + IAM contra MSK (credenciales de Pod Identity).
+env:
+  SPRING_KAFKA_SECURITY_PROTOCOL: SASL_SSL
+  SPRING_KAFKA_PROPERTIES_SASL_MECHANISM: AWS_MSK_IAM
+  SPRING_KAFKA_PROPERTIES_SASL_JAAS_CONFIG: "software.amazon.msk.auth.iam.IAMLoginModule required;"
+  SPRING_KAFKA_PROPERTIES_SASL_CLIENT_CALLBACK_HANDLER_CLASS: software.amazon.msk.auth.iam.IAMClientCallbackHandler
+  BANCA_CHASSIS_JWE_ENABLED: "false"
+  BANCA_CHASSIS_JWE_PRIVATE_KEY: file:/run/secrets/jwe-private.pem
+  BANCA_CHASSIS_JWE_PUBLIC_KEY: file:/run/secrets/jwe-public.pem
+  API_DOCS_ENABLED: "true"

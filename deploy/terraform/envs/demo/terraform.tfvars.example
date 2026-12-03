@@ -1,0 +1,14 @@
+# Copiar a terraform.tfvars (ignorado por git) y completar.
+region = "us-east-1"
+
+# IP publica de quien opera el cluster (curl -s https://checkip.amazonaws.com) con /32.
+# Si despliega GitHub Actions con runners alojados, sus IP no son fijas: ver docs/despliegue-aws.md.
+api_public_cidrs = ["203.0.113.10/32"]
+
+# Rol de GitHub Actions (salida github_deploy_role_arn de bootstrap) si el cluster lo crea otra identidad.
+# cluster_admin_role_arns = { github = "arn:aws:iam::123456789012:role/banca-github-deploy" }
+
+# Opcionales
+# enable_waf          = true
+# aurora_reader_count = 1
+# aurora_max_acu      = 8

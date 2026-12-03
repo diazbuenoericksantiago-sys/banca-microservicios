@@ -1,0 +1,44 @@
+# Valores por defecto. Terraform (modules/platform) los reemplaza con los del entorno.
+
+# Region de Secrets Manager
+region: us-east-1
+
+secretStore:
+  name: aws-secrets-manager
+
+# Cadena de certificados de RDS (PEM) para sslmode=verify-full
+rdsCa: ""
+
+database:
+  host: ""
+  port: 5432
+  # Secreto administrado por RDS con {"username", "password"} del usuario maestro
+  masterSecretArn: ""
+  # Una base y dos usuarios (<name>_owner para Flyway, <name>_app para la aplicacion) por servicio.
+  # secret: nombre en Secrets Manager con {"owner_password", "app_password"}
+  services: []
+  #  - name: cliente
+  #    database: clientes_db
+  #    secret: banca/demo/db/cliente
+  bootstrapImage: postgres:16-alpine
+  secretRefreshPeriod: 1h
+
+ingressClass:
+  name: banca-alb
+  # Todos los Ingress de esta clase comparten un ALB
+  group: banca
+  certificateArn: ""
+  inboundCidrs:
+    - 0.0.0.0/0
+  sslPolicy: ELBSecurityPolicy-TLS13-1-2-2021-06
+
+# NodePool de los microservicios: Graviton (arm64), spot con respaldo on-demand
+nodePool:
+  capacity_types:
+    - spot
+    - on-demand
+  cpu_limit: 16
+  memory_limit: 64Gi
+
+# Habilita el controlador de NetworkPolicy de EKS Auto Mode
+networkPolicyController: true

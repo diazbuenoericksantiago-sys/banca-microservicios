@@ -1,0 +1,22 @@
+# Valores de ejemplo (los que pasa Terraform) para lint, render y escaneo en CI. La CA es un marcador.
+region: us-east-1
+rdsCa: |
+  -----BEGIN CERTIFICATE-----
+  MIIBfake
+  -----END CERTIFICATE-----
+database:
+  host: banca-demo.cluster-x.us-east-1.rds.amazonaws.com
+  port: 5432
+  masterSecretArn: arn:aws:secretsmanager:us-east-1:123456789012:secret:rds!cluster-abc
+  services:
+    - name: cliente
+      database: clientes_db
+      secret: banca/demo/db/cliente
+    - name: cuenta
+      database: cuentas_db
+      secret: banca/demo/db/cuenta
+ingressClass:
+  name: banca-alb
+  group: banca-demo
+  certificateArn: arn:aws:acm:us-east-1:123456789012:certificate/abc
+  inboundCidrs: [0.0.0.0/0]

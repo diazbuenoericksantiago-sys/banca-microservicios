@@ -1,0 +1,11 @@
+# CA de Amazon RDS: los servicios y el Job validan el certificado de Aurora (sslmode=verify-full)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rds-ca
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "banca-platform.labels" . | nindent 4 }}
+data:
+  ca.crt: |
+    {{- required "rdsCa es obligatorio" .Values.rdsCa | nindent 4 }}

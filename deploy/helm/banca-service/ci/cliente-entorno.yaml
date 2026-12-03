@@ -1,0 +1,18 @@
+# Valores de ejemplo del entorno (lo que genera Terraform en helm_values) para lint, render y escaneo en CI.
+image:
+  repository: 123456789012.dkr.ecr.us-east-1.amazonaws.com/banca/cliente-service
+  tag: 0123456789abcdef0123456789abcdef01234567
+ingress:
+  className: banca-alb
+  wafAclArn: arn:aws:wafv2:us-east-1:123456789012:regional/webacl/banca-demo-alb/abc
+externalSecret:
+  store: aws-secrets-manager
+  prefix: banca/demo
+networkPolicy:
+  albCidrs: [10.40.48.0/24, 10.40.49.0/24]
+  nodeCidrs: [10.40.0.0/20, 10.40.16.0/20]
+env:
+  KAFKA_BOOTSTRAP_SERVERS: b-1.banca.kafka.us-east-1.amazonaws.com:9098,b-2.banca.kafka.us-east-1.amazonaws.com:9098
+  KAFKA_REPLICAS: "2"
+  DB_URL: jdbc:postgresql://banca-demo.cluster-x.us-east-1.rds.amazonaws.com:5432/clientes_db?sslmode=verify-full&sslrootcert=/run/secrets/ca.crt
+  SPRING_FLYWAY_URL: jdbc:postgresql://banca-demo.cluster-x.us-east-1.rds.amazonaws.com:5432/clientes_db?sslmode=verify-full&sslrootcert=/run/secrets/ca.crt

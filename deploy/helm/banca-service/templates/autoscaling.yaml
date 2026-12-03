@@ -1,0 +1,89 @@
+{{- $as := .Values.autoscaling -}}
+{{- if $as.enabled }}
+# Escalado horizontal por CPU: sube rapido ante un pico y baja despacio (ventana de 5 min) para no oscilar
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "banca-service.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "banca-service.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ include "banca-service.fullname" . }}
+  minReplicas: {{ $as.minReplicas }}
+  maxReplicas: {{ $as.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ $as.targetCPUUtilizationPercentage }}
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: {{ $as.scaleUp.stabilizationWindowSeconds }}
+      selectPolicy: Max
+      policies:
+        - type: Pods
+          value: {{ $as.scaleUp.podsPerPeriod }}
+          periodSeconds: {{ $as.scaleUp.periodSeconds }}
+        - type: Percent
+          value: {{ $as.scaleUp.percentPerPeriod }}
+          periodSeconds: {{ $as.scaleUp.periodSeconds }}
+    scaleDown:
+      stabilizationWindowSeconds: {{ $as.scaleDown.stabilizationWindowSeconds }}
+      selectPolicy: Min
+      policies:
+        - type: Pods
+          value: {{ $as.scaleDown.podsPerPeriod }}
+          periodSeconds: {{ $as.scaleDown.periodSeconds }}
+{{- end }}
+{{- if .Values.vpa.enabled }}
+---
+# Escalado vertical solo de memoria (el HPA ya usa la CPU). Ajusta request y limit en proporcion; con Recreate
+# el pod se reinicia con el nuevo tamano y la JVM recalcula el heap (MaxRAMPercentage=75).
+apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata:
+  name: {{ include "banca-service.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "banca-service.labels" . | nindent 4 }}
+spec:
+  targetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ include "banca-service.fullname" . }}
+  updatePolicy:
+    updateMode: {{ .Values.vpa.updateMode }}
+    minReplicas: 2
+  resourcePolicy:
+    containerPolicies:
+      - containerName: app
+        controlledResources: ["memory"]
+        controlledValues: RequestsAndLimits
+        minAllowed:
+          memory: {{ .Values.vpa.minMemory }}
+        maxAllowed:
+          memory: {{ .Values.vpa.maxMemory }}
+{{- end }}
+{{- if .Values.pdb.enabled }}
+---
+# Durante drenajes de nodos (consolidacion de Karpenter, actualizaciones) siempre queda al menos una replica
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "banca-service.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "banca-service.labels" . | nindent 4 }}
+spec:
+  minAvailable: {{ .Values.pdb.minAvailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  selector:
+    matchLabels:
+      {{- include "banca-service.selectorLabels" . | nindent 6 }}
+{{- end }}

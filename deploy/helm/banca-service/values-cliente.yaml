@@ -1,0 +1,37 @@
+fullnameOverride: cliente-service
+
+env:
+  DB_USERNAME: cliente_app
+  SPRING_FLYWAY_USER: cliente_owner
+  BOOTSTRAP_ADMIN_USER: admin
+
+ingress:
+  paths:
+    - /api/clientes
+    - /api/auth
+    - /api/seguridad
+    - /docs/clientes
+
+externalSecret:
+  files:
+    - path: jwt-private.pem
+      remoteKey: jwt
+      property: private_key
+    - path: jwt-public.pem
+      remoteKey: jwt
+      property: public_key
+    - path: jwe-private.pem
+      remoteKey: jwe
+      property: private_key
+    - path: jwe-public.pem
+      remoteKey: jwe
+      property: public_key
+    - path: app/spring.datasource.password
+      remoteKey: db/cliente
+      property: app_password
+    - path: app/spring.flyway.password
+      remoteKey: db/cliente
+      property: owner_password
+    - path: app/banca.cliente.admin.contrasena
+      remoteKey: admin
+      property: password

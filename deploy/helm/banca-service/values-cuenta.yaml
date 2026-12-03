@@ -1,0 +1,30 @@
+fullnameOverride: cuenta-service
+
+env:
+  DB_USERNAME: cuenta_app
+  SPRING_FLYWAY_USER: cuenta_owner
+
+ingress:
+  paths:
+    - /api/cuentas
+    - /api/movimientos
+    - /api/reportes
+    - /docs/cuentas
+
+externalSecret:
+  files:
+    - path: jwt-public.pem
+      remoteKey: jwt
+      property: public_key
+    - path: jwe-private.pem
+      remoteKey: jwe
+      property: private_key
+    - path: jwe-public.pem
+      remoteKey: jwe
+      property: public_key
+    - path: app/spring.datasource.password
+      remoteKey: db/cuenta
+      property: app_password
+    - path: app/spring.flyway.password
+      remoteKey: db/cuenta
+      property: owner_password

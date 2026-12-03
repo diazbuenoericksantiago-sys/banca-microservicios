@@ -1,0 +1,12 @@
+{{- if .Values.networkPolicyController }}
+# EKS Auto Mode aplica NetworkPolicy solo con el controlador habilitado
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: amazon-vpc-cni
+  namespace: kube-system
+  labels:
+    {{- include "banca-platform.labels" . | nindent 4 }}
+data:
+  enable-network-policy-controller: "true"
+{{- end }}

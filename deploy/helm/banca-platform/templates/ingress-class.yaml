@@ -1,0 +1,40 @@
+# ALB de EKS Auto Mode compartido por los microservicios: solo HTTPS, TLS 1.2/1.3, origenes permitidos por CIDR
+apiVersion: eks.amazonaws.com/v1
+kind: IngressClassParams
+metadata:
+  name: {{ .Values.ingressClass.name }}
+  labels:
+    {{- include "banca-platform.labels" . | nindent 4 }}
+spec:
+  scheme: internet-facing
+  ipAddressType: ipv4
+  group:
+    name: {{ .Values.ingressClass.group }}
+  certificateARNs:
+    - {{ required "ingressClass.certificateArn es obligatorio" .Values.ingressClass.certificateArn }}
+  sslPolicy: {{ .Values.ingressClass.sslPolicy }}
+  inboundCIDRs:
+    {{- toYaml .Values.ingressClass.inboundCidrs | nindent 4 }}
+  namespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: {{ .Release.Namespace }}
+  loadBalancerAttributes:
+    - key: routing.http.drop_invalid_header_fields.enabled
+      value: "true"
+    - key: routing.http.x_amzn_tls_version_and_cipher_suite.enabled
+      value: "true"
+    - key: idle_timeout.timeout_seconds
+      value: "30"
+---
+apiVersion: networking.k8s.io/v1
+kind: IngressClass
+metadata:
+  name: {{ .Values.ingressClass.name }}
+  labels:
+    {{- include "banca-platform.labels" . | nindent 4 }}
+spec:
+  controller: eks.amazonaws.com/alb
+  parameters:
+    apiGroup: eks.amazonaws.com
+    kind: IngressClassParams
+    name: {{ .Values.ingressClass.name }}

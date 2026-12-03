@@ -1,0 +1,9 @@
+apiVersion: v2
+name: banca-service
+description: >-
+  Chart generico para los microservicios de banca (cliente-service y cuenta-service) en EKS: probes, apagado
+  ordenado, HPA por CPU, VPA de memoria, PDB, reparto entre zonas, ALB, secretos de Secrets Manager y NetworkPolicy.
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+kubeVersion: ">=1.33.0-0"

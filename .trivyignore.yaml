@@ -1,0 +1,12 @@
+# Excepciones explicitas de Trivy. Cada una tiene justificacion y queda documentada en docs/despliegue-aws.md.
+# El endpoint publico de EKS (AVD-AWS-0040) se exceptua en linea, junto al modulo (deploy/terraform/modules/eks).
+misconfigurations:
+  - id: KSV-0109
+    paths:
+      # Ruta relativa al destino escaneado (manifiestos renderizados o el chart)
+      - "banca-platform.yaml"
+      - "**/banca-platform/templates/db-bootstrap.yaml"
+    statement: >-
+      Falso positivo: el ConfigMap db-bootstrap contiene el script SQL que ejecuta ALTER ROLE ... PASSWORD con
+      variables de psql. Las contrasenas llegan por variables de entorno desde un Secret (External Secrets) y se
+      leen con \getenv; el ConfigMap no contiene ningun secreto.

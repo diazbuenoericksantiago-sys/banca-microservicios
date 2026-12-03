@@ -1,0 +1,173 @@
+{{- $db := .Values.database -}}
+# Crea en Aurora, de forma idempotente, una base y dos usuarios por servicio (el mismo modelo que en local):
+#   <servicio>_owner  dueno del esquema; solo lo usa Flyway (DDL).
+#   <servicio>_app    usuario de la aplicacion; solo DML sobre las tablas.
+# Las contrasenas vienen de Secrets Manager; las del usuario maestro, del secreto que administra RDS.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: db-bootstrap
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "banca-platform.labels" . | nindent 4 }}
+spec:
+  refreshInterval: {{ $db.secretRefreshPeriod }}
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: {{ .Values.secretStore.name }}
+  target:
+    name: db-bootstrap
+    creationPolicy: Owner
+  data:
+    - secretKey: PGUSER
+      remoteRef:
+        key: {{ required "database.masterSecretArn es obligatorio" $db.masterSecretArn }}
+        property: username
+    - secretKey: PGPASSWORD
+      remoteRef:
+        key: {{ $db.masterSecretArn }}
+        property: password
+    {{- range $db.services }}
+    - secretKey: {{ upper .name }}_OWNER_PASSWORD
+      remoteRef:
+        key: {{ .secret }}
+        property: owner_password
+    - secretKey: {{ upper .name }}_APP_PASSWORD
+      remoteRef:
+        key: {{ .secret }}
+        property: app_password
+    {{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: db-bootstrap
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "banca-platform.labels" . | nindent 4 }}
+data:
+  db-bootstrap.sh: |
+    #!/bin/sh
+    set -eu
+
+    until pg_isready -q; do
+      echo "db-bootstrap: esperando a Aurora en ${PGHOST}..."
+      sleep 5
+    done
+
+    # $1 base, $2 servicio, $3 contrasena owner, $4 contrasena app. Las contrasenas viajan por entorno (\getenv),
+    # no como argumentos de psql.
+    crear() {
+      OWNER_PW="$3" APP_PW="$4" psql -X -v ON_ERROR_STOP=1 \
+        -v base="$1" -v owner="${2}_owner" -v app="${2}_app" <<'SQL'
+    \getenv owner_pw OWNER_PW
+    \getenv app_pw APP_PW
+    SELECT format('CREATE ROLE %I LOGIN', :'owner')
+     WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'owner') \gexec
+    SELECT format('CREATE ROLE %I LOGIN', :'app')
+     WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'app') \gexec
+    ALTER ROLE :"owner" WITH LOGIN PASSWORD :'owner_pw';
+    ALTER ROLE :"app" WITH LOGIN PASSWORD :'app_pw' CONNECTION LIMIT 60;
+    -- PostgreSQL 16: para crear una base a nombre de otro rol hay que pertenecer a el
+    GRANT :"owner" TO CURRENT_USER;
+    SELECT format('CREATE DATABASE %I OWNER %I', :'base', :'owner')
+     WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = :'base') \gexec
+    REVOKE ALL ON DATABASE :"base" FROM PUBLIC;
+    GRANT CONNECT ON DATABASE :"base" TO :"owner", :"app";
+    \connect :"base"
+    REVOKE ALL ON SCHEMA public FROM PUBLIC;
+    GRANT USAGE ON SCHEMA public TO :"app";
+    ALTER DEFAULT PRIVILEGES FOR ROLE :"owner" IN SCHEMA public
+      GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO :"app";
+    ALTER DEFAULT PRIVILEGES FOR ROLE :"owner" IN SCHEMA public
+      GRANT USAGE, SELECT ON SEQUENCES TO :"app";
+    SQL
+      echo "db-bootstrap: $1 lista (${2}_owner, ${2}_app)."
+    }
+
+    {{- range $db.services }}
+    crear {{ .database | quote }} {{ .name | quote }} {{ printf "\"${%s_OWNER_PASSWORD}\"" (upper .name) }} {{ printf "\"${%s_APP_PASSWORD}\"" (upper .name) }}
+    {{- end }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: db-bootstrap
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "banca-platform.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 6
+  activeDeadlineSeconds: 900
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: db-bootstrap
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: psql
+          image: {{ $db.bootstrapImage }}
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "/scripts/db-bootstrap.sh"]
+          env:
+            - name: PGHOST
+              value: {{ required "database.host es obligatorio" $db.host | quote }}
+            - name: PGPORT
+              value: {{ $db.port | quote }}
+            - name: PGDATABASE
+              value: postgres
+            - name: PGSSLMODE
+              value: verify-full
+            - name: PGSSLROOTCERT
+              value: /ca/ca.crt
+            - name: PGCONNECT_TIMEOUT
+              value: "10"
+            - name: HOME
+              value: /tmp
+          envFrom:
+            - secretRef:
+                name: db-bootstrap
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+          volumeMounts:
+            - name: script
+              mountPath: /scripts
+              readOnly: true
+            - name: ca
+              mountPath: /ca
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: script
+          configMap:
+            name: db-bootstrap
+        - name: ca
+          configMap:
+            name: rds-ca
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi

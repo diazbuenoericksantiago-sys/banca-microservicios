@@ -1,0 +1,7 @@
+{{ include "banca-service.fullname" . }} desplegado en el namespace {{ .Release.Namespace }}.
+
+Estado:
+  kubectl -n {{ .Release.Namespace }} get deploy,hpa,vpa,pdb,externalsecret -l app.kubernetes.io/name={{ include "banca-service.fullname" . }}
+
+DNS del ALB compartido:
+  kubectl -n {{ .Release.Namespace }} get ingress {{ include "banca-service.fullname" . }} -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'

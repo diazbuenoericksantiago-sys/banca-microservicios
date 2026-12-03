@@ -1,0 +1,9 @@
+apiVersion: v2
+name: banca-platform
+description: >-
+  Recursos de plataforma compartidos por los microservicios en EKS Auto Mode: ClusterSecretStore, IngressClass del
+  ALB, NodePool Graviton, CA de RDS y el Job que crea las bases y usuarios por servicio en Aurora.
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+kubeVersion: ">=1.33.0-0"

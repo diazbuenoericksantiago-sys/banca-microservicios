@@ -1,0 +1,4 @@
+# Copiar a terraform.tfvars (ignorado por git) y completar.
+region             = "us-east-1"
+alert_emails       = ["correo@ejemplo.com"]
+monthly_budget_usd = 60
