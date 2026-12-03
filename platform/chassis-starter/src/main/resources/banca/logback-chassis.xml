@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Configuracion de logs compartida por los microservicios (incluir desde logback-spring.xml).
+
+  - JSON estructurado (logstash): los saltos de linea se escapan, lo que neutraliza la inyeccion de logs.
+  - Enmascaramiento de datos sensibles por nombre de campo y por patron (tokens JWT, Bearer, contrasenas).
+  - MDC: correlationId para trazabilidad entre gateway, servicios y respuestas de error.
+-->
+<included>
+  <appender name="JSON_CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+      <!-- Las propiedades de contexto (SERVICE_NAME) ya salen como "service" -->
+      <includeContext>false</includeContext>
+      <fieldNames>
+        <timestamp>timestamp</timestamp>
+        <version>[ignore]</version>
+        <levelValue>[ignore]</levelValue>
+      </fieldNames>
+      <customFields>{"service":"${SERVICE_NAME:-banca}"}</customFields>
+      <jsonGeneratorDecorator class="net.logstash.logback.mask.MaskingJsonGeneratorDecorator">
+        <defaultMask>****</defaultMask>
+        <path>password</path>
+        <path>contrasena</path>
+        <path>token</path>
+        <path>accessToken</path>
+        <path>authorization</path>
+        <path>identificacion</path>
+        <path>telefono</path>
+        <value>(?i)bearer\s+[A-Za-z0-9\-._~+/]+=*</value>
+        <value>eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*</value>
+        <value>(?i)(contrasena|password)\s*[=:]\s*\S+</value>
+      </jsonGeneratorDecorator>
+    </encoder>
+  </appender>
+</included>

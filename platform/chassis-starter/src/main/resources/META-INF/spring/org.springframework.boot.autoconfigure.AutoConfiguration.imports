@@ -1,0 +1,3 @@
+com.banca.platform.config.ChassisWebAutoConfiguration
+com.banca.platform.config.ChassisSecurityAutoConfiguration
+com.banca.platform.config.ChassisJweAutoConfiguration

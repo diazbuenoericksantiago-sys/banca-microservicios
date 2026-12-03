@@ -18,6 +18,9 @@
   <description>Solucion de banca basada en microservicios (Clientes y Cuentas/Movimientos) con arquitectura hexagonal,
     comunicacion asincrona con Kafka, seguridad (JWT, JWE, IDOR) y despliegue en Docker/AWS.</description>
 
+  <modules>
+    <module>platform/chassis-starter</module>
+  </modules>
 
   <properties>
     <java.version>21</java.version>
