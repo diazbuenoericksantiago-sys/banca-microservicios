@@ -20,6 +20,7 @@
 
   <modules>
     <module>platform/chassis-starter</module>
+    <module>cliente-service</module>
   </modules>
 
   <properties>

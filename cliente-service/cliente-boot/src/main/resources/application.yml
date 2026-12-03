@@ -1,0 +1,135 @@
+# Configuracion de cliente-service. Los valores sensibles llegan por variables de entorno o secretos montados;
+# los defaults solo sirven para desarrollo local.
+spring:
+  application:
+    name: cliente-service
+  config:
+    # Secretos montados como archivos (Docker / Kubernetes): el nombre de cada archivo es la propiedad
+    import: optional:configtree:${SECRETS_DIR:/run/secrets/app/}
+  threads:
+    virtual:
+      enabled: true
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/clientes_db}
+    username: ${DB_USERNAME:cliente_app}
+    password: ${DB_PASSWORD:}
+    hikari:
+      pool-name: cliente-writer
+      # Pool fijo (minimum-idle = maximum-pool-size). Regla: replicas_max x pool <= max_connections - reserva
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      minimum-idle: ${DB_POOL_SIZE:10}
+      connection-timeout: 3000
+      validation-timeout: 1000
+      max-lifetime: 1500000
+      keepalive-time: 120000
+      leak-detection-threshold: 20000
+      data-source-properties:
+        ApplicationName: cliente-service
+        reWriteBatchedInserts: true
+        tcpKeepAlive: true
+        # Ninguna sentencia ni espera de bloqueo retiene una conexion indefinidamente
+        options: "-c statement_timeout=5000 -c lock_timeout=3000 -c idle_in_transaction_session_timeout=10000"
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        # Mapeo solo por anotaciones: sin orm.xml ni hbm.xml (jaxb-runtime esta excluido del classpath)
+        xml_mapping_enabled: false
+        jdbc:
+          batch_size: 50
+          time_zone: UTC
+        order_inserts: true
+        order_updates: true
+        query:
+          in_clause_parameter_padding: true
+          fail_on_pagination_over_collection_fetch: true
+  flyway:
+    locations: classpath:db/migration
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 5
+        delivery.timeout.ms: 15000
+        request.timeout.ms: 5000
+        max.block.ms: 5000
+        linger.ms: 5
+        compression.type: lz4
+    admin:
+      fail-fast: false
+
+server:
+  port: ${SERVER_PORT:8081}
+  shutdown: graceful
+  forward-headers-strategy: framework
+  max-http-request-header-size: 16KB
+  tomcat:
+    connection-timeout: 5s
+    max-swallow-size: 128KB
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  metrics:
+    tags:
+      application: ${spring.application.name}
+  info:
+    env:
+      enabled: false
+
+resilience4j:
+  ratelimiter:
+    instances:
+      login:
+        limit-for-period: ${LOGIN_RATE_LIMIT:20}
+        limit-refresh-period: 1s
+        timeout-duration: 0
+  circuitbreaker:
+    instances:
+      kafka-outbox:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 2
+        automatic-transition-from-open-to-half-open-enabled: true
+
+# Documentacion OpenAPI: activa en local; en produccion se desactiva con API_DOCS_ENABLED=false
+springdoc:
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:true}
+    path: /docs/clientes/v3/api-docs
+  swagger-ui:
+    enabled: ${API_DOCS_ENABLED:true}
+    path: /docs/clientes/swagger-ui.html
+  default-produces-media-type: application/json
+
+banca:
+  chassis:
+    security:
+      jwt-public-key: ${JWT_PUBLIC_KEY:file:/run/secrets/jwt-public.pem}
+      rutas-publicas: /api/auth/token,/api/seguridad/jwks
+  cliente:
+    jwt:
+      private-key: ${JWT_PRIVATE_KEY:file:/run/secrets/jwt-private.pem}
+      vigencia: ${JWT_VIGENCIA:PT15M}
+    outbox:
+      topico: ${KAFKA_TOPICO_CLIENTES:clientes.v1.eventos}
+      replicas: ${KAFKA_REPLICAS:1}
+    admin:
+      usuario: ${BOOTSTRAP_ADMIN_USER:}
+      contrasena: ${BOOTSTRAP_ADMIN_PASSWORD:}
