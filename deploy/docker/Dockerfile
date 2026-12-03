@@ -19,8 +19,15 @@ COPY mvnw pom.xml ./
 COPY platform/ platform/
 COPY cliente-service/ cliente-service/
 COPY cuenta-service/ cuenta-service/
+# La descarga de Maven que hace el wrapper no tiene reintentos propios: un rechazo puntual de Maven Central
+# (visto en CI) tumbaria el build, asi que se reintenta antes de compilar. Las dependencias ya se reintentan solas.
 RUN --mount=type=cache,target=/root/.m2 \
     test -n "${SERVICIO}" && chmod +x mvnw && \
+    for intento in 1 2 3; do \
+      ./mvnw -q -v > /dev/null && break; \
+      if [ "$intento" -eq 3 ]; then exit 1; fi; \
+      sleep $((intento * 10)); \
+    done && \
     ./mvnw -B -ntp -pl "${SERVICIO}-service/${SERVICIO}-boot" -am package \
       -DskipTests -Djacoco.skip=true -Dspotless.check.skip=true -Dmaven.javadoc.skip=true
 

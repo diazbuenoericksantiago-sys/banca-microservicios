@@ -73,8 +73,9 @@ jobs:
           format: sarif
           output: trivy-${{ matrix.servicio }}.sarif
 
+      # Tambien con hallazgos (el escaneo sale con error), pero solo si hubo escaneo: un build fallido ya es el error.
       - name: Publicar resultados
-        if: always()
+        if: always() && hashFiles(format('trivy-{0}.sarif', matrix.servicio)) != ''
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: trivy-${{ matrix.servicio }}.sarif

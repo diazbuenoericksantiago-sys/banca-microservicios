@@ -27,7 +27,7 @@ Thumbs.db
 *.key
 *.p12
 *.jks
-secrets/
+/secrets/
 
 # --- Infraestructura ---
 **/.terraform/
