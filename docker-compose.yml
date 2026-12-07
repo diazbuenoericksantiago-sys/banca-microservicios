@@ -40,7 +40,7 @@ services:
   # Secretos del entorno local (se ejecuta una vez y termina)
   # ---------------------------------------------------------------------------
   cert-init:
-    image: alpine:3.24
+    image: alpine:3.25
     command: ["/bin/sh", "/cert-init.sh"]
     volumes:
       - ./deploy/docker/cert-init.sh:/cert-init.sh:ro
