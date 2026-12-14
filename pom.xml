@@ -39,7 +39,7 @@
     <logstash-logback-encoder.version>9.0</logstash-logback-encoder.version>
     <aws-msk-iam-auth.version>2.4.0</aws-msk-iam-auth.version>
     <!-- Compresores nativos de kafka-clients: versiones con los CVE corregidos -->
-    <lz4-java.version>1.11.4</lz4-java.version>
+    <lz4-java.version>1.15.0</lz4-java.version>
     <snappy-java.version>1.1.10.12</snappy-java.version>
     <!-- Driver JDBC por encima de la BOM de Boot: 42.7.14 tiene CVE criticos corregidos en 42.7.15 -->
     <postgresql.version>42.7.15</postgresql.version>
