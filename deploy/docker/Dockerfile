@@ -11,7 +11,7 @@
 #
 # Las imagenes base van fijadas por digest (indice multi-arquitectura amd64/arm64); Dependabot las actualiza.
 # -----------------------------------------------------------------------------
-FROM eclipse-temurin:21-jdk@sha256:c861c938f5ca89b5f2c22ac53d1dc270a1b029bace4fbccb6aa7966d569656d0 AS build
+FROM eclipse-temurin:21-jdk@sha256:a23dfdaf46f0fed2a5332565fe504fc02cfe0149ca68f6a58722ab96020cf68d AS build
 ARG SERVICIO
 WORKDIR /src
 COPY .mvn/ .mvn/
@@ -31,7 +31,7 @@ RUN --mount=type=cache,target=/root/.m2 \
     ./mvnw -B -ntp -pl "${SERVICIO}-service/${SERVICIO}-boot" -am package \
       -DskipTests -Djacoco.skip=true -Dspotless.check.skip=true -Dmaven.javadoc.skip=true
 
-FROM eclipse-temurin:21-jdk@sha256:c861c938f5ca89b5f2c22ac53d1dc270a1b029bace4fbccb6aa7966d569656d0 AS capas
+FROM eclipse-temurin:21-jdk@sha256:a23dfdaf46f0fed2a5332565fe504fc02cfe0149ca68f6a58722ab96020cf68d AS capas
 ARG SERVICIO
 WORKDIR /capas
 COPY --from=build /src/${SERVICIO}-service/${SERVICIO}-boot/target/${SERVICIO}-service.jar app.jar
